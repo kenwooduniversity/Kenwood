@@ -1,0 +1,37 @@
+name: Weekly Agenda Agent
+
+on:
+  schedule:
+    # 13:00 and 14:00 UTC covers 9am ET across both EDT and EST; the script
+    # itself checks the real America/New_York clock and only sends once.
+    - cron: "0 13 * * 1"
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Ignore the Monday 9am ET gate"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Print agendas instead of sending to Slack"
+        type: boolean
+        default: false
+
+jobs:
+  send-agendas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r agenda_agent/requirements.txt
+      - env:
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          python agenda_agent/agenda_agent.py $ARGS
